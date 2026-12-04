@@ -133,8 +133,10 @@ var reservedHeaders = map[string]struct{}{
 // as defence in depth against legacy DB rows written before the filter
 // was tightened.
 func IsReservedResponseHeader(name string) bool {
-	_, bad := reservedHeaders[strings.ToLower(strings.TrimSpace(name))]
-	return bad
+	name = strings.ToLower(strings.TrimSpace(name))
+	_, bad := reservedHeaders[name]
+	// nginx acts on X-Accel-* from upstream (X-Accel-Redirect = internal redirect).
+	return bad || strings.HasPrefix(name, "x-accel-")
 }
 
 var headerNameRegexp = regexp.MustCompile(`^[!#$%&'*+\-.^_` + "`" + `|~0-9A-Za-z]+$`)
@@ -736,7 +738,7 @@ func cleanHeaders(h map[string]string) map[string]string {
 		if k == "" {
 			continue
 		}
-		if _, reserved := reservedHeaders[strings.ToLower(k)]; reserved {
+		if IsReservedResponseHeader(k) {
 			continue
 		}
 		out[k] = v

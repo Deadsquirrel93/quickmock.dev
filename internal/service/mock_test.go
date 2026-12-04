@@ -509,7 +509,8 @@ func TestCORSHeadersStayReserved(t *testing.T) {
 }
 
 func TestOriginAffectingHeadersStayReserved(t *testing.T) {
-	for _, h := range []string{"Service-Worker-Allowed", "service-worker-allowed"} {
+	for _, h := range []string{"Service-Worker-Allowed", "service-worker-allowed",
+		"X-Accel-Redirect", "x-accel-limit-rate", " X-ACCEL-Expires "} {
 		if !IsReservedResponseHeader(h) {
 			t.Fatalf("%s must stay reserved for user input", h)
 		}

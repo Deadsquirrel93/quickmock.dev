@@ -163,6 +163,8 @@
   "changelog.r1128.security1": "<strong>现在可以整组屏蔽滥用的 Mock 地址。</strong>一次自动化攻击创建了约 180 个短期 Mock，以共享同一前缀的自定义 slug 托管针对第三方平台的账户接管脚本和清单文件。运营方现在可以按 slug 前缀屏蔽，攻击无法换个后缀卷土重来；其来源地址也已被屏蔽。",
   "changelog.r1128.security2": "<strong>Mock 不能再被当作脚本加载。</strong>内容类型为 JavaScript 的 Mock（<code>application/javascript</code>、<code>text/javascript</code> 及其别名）现在以 <code>text/plain</code> 返回（WebAssembly 的 <code>application/wasm</code> 同样如此），浏览器会拒绝执行它，即使是从启用 CORS 的 Mock 以模块脚本方式加载。<code>fetch</code>、curl 和后端客户端收到的响应体不变。",
   "changelog.r1128.title": "2026-11-28 — 阻止托管账户接管脚本",
+  "changelog.r1204.security1": "<strong>Mock 不能再操控 quickmock 前面的代理。</strong>Mock 此前可以设置 <code>X-Accel-Redirect</code> 等 <code>X-Accel-*</code> 响应头，反向代理会执行它们，使 Mock 地址返回站点的其他页面。现在这些响应头会从 Mock 响应中移除，此前创建的 Mock 同样适用。",
+  "changelog.r1204.title": "2026-12-04 — 堵住代理响应头漏洞",
   "changelog.repo_link": "GitHub 上的完整 git 历史记录",
   "changelog.section.added": "已添加",
   "changelog.section.changed": "已更改",
