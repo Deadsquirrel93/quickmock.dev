@@ -165,6 +165,8 @@
   "changelog.r1128.title": "2026-11-28 — Bloqueo de scripts de toma de cuentas alojados",
   "changelog.r1204.security1": "<strong>Los mocks ya no pueden controlar el proxy que hay delante de quickmock.</strong> Un mock podía definir <code>X-Accel-Redirect</code> y otras cabeceras <code>X-Accel-*</code> que ejecuta el proxy inverso, de modo que la URL del mock servía otra página del sitio. Ahora estas cabeceras se eliminan de las respuestas de los mocks, también en los mocks creados antes de este cambio.",
   "changelog.r1204.title": "2026-12-04 — Cerrado un resquicio con cabeceras del proxy",
+  "changelog.r1218.security1": "<strong>El filtro de abusos ahora ve a través de la codificación.</strong> Revisaba el contenido del mock solo tal como se escribía, así que la codificación porcentual (<code>%2f</code>) o los escapes JSON (<code>\\/</code>, <code>\\u002f</code>) podían ocultar una carga bloqueada, como una redirección a los metadatos de la nube. Ahora el filtro también revisa el texto decodificado.",
+  "changelog.r1218.title": "2026-12-18 — Las cargas codificadas ya no burlan el filtro",
   "changelog.repo_link": "Historial de git completo en GitHub",
   "changelog.section.added": "Añadido",
   "changelog.section.changed": "Cambiado",

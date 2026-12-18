@@ -2,12 +2,14 @@ package service
 
 import (
 	_ "embed"
+	"encoding/hex"
 	"fmt"
 	"log/slog"
 	"net/netip"
 	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/Deadsquirrel93/quickmock.dev/internal/model"
@@ -130,6 +132,11 @@ func (f *SpamFilter) Blocked(in *model.MockInput, creatorIP string) bool {
 		return false
 	}
 	fields := contentFields(in)
+	for _, s := range fields {
+		if d := decodeEscapes(s); d != s {
+			fields = append(fields, d)
+		}
+	}
 	for i, re := range f.patterns {
 		for _, s := range fields {
 			if s != "" && re.MatchString(s) {
@@ -141,4 +148,32 @@ func (f *SpamFilter) Blocked(in *model.MockInput, creatorIP string) bool {
 		}
 	}
 	return false
+}
+
+var escapeSeq = regexp.MustCompile(`%[0-9A-Fa-f]{2}|\\u[0-9A-Fa-f]{4}|\\/`)
+
+// decodeEscapes undoes percent-encoding and JSON string escapes (\/, \uXXXX),
+// up to three layers, so an encoded payload such as "%2f%2f169.254.169.254"
+// or "https:\/\/" meets the same patterns as the plain one. Invalid escapes
+// are skipped rather than aborting the whole string (unlike url.PathUnescape).
+func decodeEscapes(s string) string {
+	for range 3 {
+		d := escapeSeq.ReplaceAllStringFunc(s, func(e string) string {
+			switch {
+			case e == `\/`:
+				return "/"
+			case e[0] == '%':
+				b, _ := hex.DecodeString(e[1:]) // the regexp guarantees hex digits
+				return string(b)
+			default:
+				r, _ := strconv.ParseUint(e[2:], 16, 32)
+				return string(rune(r))
+			}
+		})
+		if d == s {
+			break
+		}
+		s = d
+	}
+	return s
 }

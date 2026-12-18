@@ -165,6 +165,8 @@
   "changelog.r1128.title": "2026-11-28 — 阻止托管账户接管脚本",
   "changelog.r1204.security1": "<strong>Mock 不能再操控 quickmock 前面的代理。</strong>Mock 此前可以设置 <code>X-Accel-Redirect</code> 等 <code>X-Accel-*</code> 响应头，反向代理会执行它们，使 Mock 地址返回站点的其他页面。现在这些响应头会从 Mock 响应中移除，此前创建的 Mock 同样适用。",
   "changelog.r1204.title": "2026-12-04 — 堵住代理响应头漏洞",
+  "changelog.r1218.security1": "<strong>滥用过滤器现在能识破编码。</strong>此前它只按输入原样检查 Mock 内容，因此百分号编码（<code>%2f</code>）或 JSON 转义（<code>\\/</code>、<code>\\u002f</code>）可以隐藏被禁止的载荷，例如指向云元数据的重定向。现在过滤器也会检查解码后的文本。",
+  "changelog.r1218.title": "2026-12-18 — 编码后的载荷不再能绕过过滤器",
   "changelog.repo_link": "GitHub 上的完整 git 历史记录",
   "changelog.section.added": "已添加",
   "changelog.section.changed": "已更改",

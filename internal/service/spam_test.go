@@ -362,3 +362,47 @@ func TestXMLExternalEntityPatternAllowsLegitLookalikes(t *testing.T) {
 		}
 	}
 }
+
+// Percent-encoding hid a cloud-metadata redirect from every pattern on prod
+// (2026-12-13): "%2f" puts a letter before "169", so \b never matches.
+func TestPercentEncodedPayloadsAreBlocked(t *testing.T) {
+	f := defaultFilter(t)
+	for _, loc := range []string{
+		"/%2f%2f169.254.169.254%2Flatest%2Fmeta-data%2F",
+		"/%5c%5c169.254.169.254%2Flatest%2Fmeta-data%2F",
+		"/%252f%252f169.254.169.254", // double-encoded
+		"/%zz/%2f%2f169.254.169.254", // an invalid escape must not stop decoding
+	} {
+		in := model.MockInput{ResponseHeaders: map[string]string{"Location": loc}}
+		if !f.Blocked(&in, "203.0.113.9") {
+			t.Errorf("expected encoded payload to be blocked: %q", loc)
+		}
+	}
+	for _, s := range []string{"100% done", "/search?q=caf%C3%A9&page=2", "50%2B off"} {
+		in := model.MockInput{ResponseBody: s}
+		if f.Blocked(&in, "203.0.113.9") {
+			t.Errorf("false positive on: %q", s)
+		}
+	}
+}
+
+// JSON escapes hid an OAuth CIMD document on prod (2026-12-16): "https:\/\/".
+func TestJSONEscapedPayloadsAreBlocked(t *testing.T) {
+	f := defaultFilter(t)
+	for _, s := range []string{
+		`{"client_id": "https:\/\/quickmock.dev/m/x", "redirect_uris": []}`,
+		`{"client_id": "https:\u002f\u002Fquickmock.dev/m/x"}`,
+		`{"client_id": "https:\u002F/quickmock.dev/m/x"}`, // mixed case and forms
+	} {
+		in := model.MockInput{ResponseBody: s}
+		if !f.Blocked(&in, "203.0.113.9") {
+			t.Errorf("expected escaped payload to be blocked: %q", s)
+		}
+	}
+	for _, s := range []string{`{"homepage": "https:\/\/example.com\/docs"}`, `{"sep": "/"}`} {
+		in := model.MockInput{ResponseBody: s}
+		if f.Blocked(&in, "203.0.113.9") {
+			t.Errorf("false positive on: %q", s)
+		}
+	}
+}
