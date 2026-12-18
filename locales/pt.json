@@ -166,6 +166,7 @@
   "changelog.r1204.security1": "<strong>Os mocks não podem mais controlar o proxy na frente do quickmock.</strong> Um mock podia definir <code>X-Accel-Redirect</code> e outros cabeçalhos <code>X-Accel-*</code> executados pelo proxy reverso, fazendo a URL do mock servir outra página do site. Agora esses cabeçalhos são removidos das respostas dos mocks, inclusive dos mocks criados antes desta mudança.",
   "changelog.r1204.title": "2026-12-04 — Fechada uma brecha com cabeçalhos do proxy",
   "changelog.r1218.security1": "<strong>O filtro de abuso agora enxerga através da codificação.</strong> Ele verificava o conteúdo do mock apenas como foi digitado, então a codificação percentual (<code>%2f</code>) ou escapes JSON (<code>\\/</code>, <code>\\u002f</code>) podiam esconder uma carga bloqueada, como um redirecionamento para os metadados da nuvem. Agora o filtro também verifica o texto decodificado.",
+  "changelog.r1218.security2": "<strong>Lista de bloqueio por país para instâncias próprias.</strong> Uma instância servida apenas pelo Cloudflare agora pode recusar tráfego por país com <code>QUICKMOCK_BLOCK_COUNTRIES</code>, ao lado das listas de bloqueio por IP e por slug.",
   "changelog.r1218.title": "2026-12-18 — Cargas codificadas não passam mais pelo filtro",
   "changelog.repo_link": "Histórico completo do git no GitHub",
   "changelog.section.added": "Adicionado",

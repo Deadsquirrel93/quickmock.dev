@@ -216,6 +216,7 @@ func runServe(logger *slog.Logger, cfg config.Config) int {
 	// /m/* (mock_router force-overrides the CSP it needs locally).
 	r.Use(mockmw.SecurityHeaders(secureSite))
 	r.Use(mockmw.IPBlocklist(cfg.BlockedIPs))
+	r.Use(mockmw.CountryBlocklist(cfg.BlockedCountries))
 
 	// Static (no i18n, no rate limit, long cache)
 	r.Handle("/static/*", http.StripPrefix("/static/",

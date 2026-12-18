@@ -135,3 +135,15 @@ func TestLoadBlockedSlugsUnset(t *testing.T) {
 		t.Errorf("BlockedSlugs = %v, want empty", cfg.BlockedSlugs)
 	}
 }
+
+func TestLoadParsesBlockedCountries(t *testing.T) {
+	t.Setenv("QUICKMOCK_PG_DSN", "postgres://x")
+	t.Setenv("QUICKMOCK_BLOCK_COUNTRIES", " BD , kp,, ")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"bd", "kp"}; !reflect.DeepEqual(cfg.BlockedCountries, want) {
+		t.Errorf("BlockedCountries = %#v, want %#v", cfg.BlockedCountries, want)
+	}
+}

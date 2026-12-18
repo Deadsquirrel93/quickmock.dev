@@ -41,6 +41,7 @@ type Config struct {
 	SpamAllowIPs     []netip.Prefix
 	BlockedIPs       []netip.Prefix
 	BlockedSlugs     []string
+	BlockedCountries []string
 }
 
 // Load reads configuration from the environment.
@@ -118,6 +119,7 @@ func Load() (Config, error) {
 		return c, err
 	}
 	c.BlockedSlugs = getSlugs("QUICKMOCK_BLOCK_SLUGS")
+	c.BlockedCountries = getSlugs("QUICKMOCK_BLOCK_COUNTRIES")
 
 	return c, nil
 }

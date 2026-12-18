@@ -166,6 +166,7 @@
   "changelog.r1204.security1": "<strong>Mocks can no longer steer the proxy in front of quickmock.</strong> A mock could set <code>X-Accel-Redirect</code> and similar <code>X-Accel-*</code> headers, which the reverse proxy acts on, so a mock URL could be made to serve another page of the site. These headers are now dropped from mock responses, including mocks created before this change.",
   "changelog.r1204.title": "2026-12-04 — Closing a proxy header loophole",
   "changelog.r1218.security1": "<strong>The abuse filter now sees through encoding.</strong> It checked mock content only as typed, so percent-encoding (<code>%2f</code>) or JSON escapes (<code>\\/</code>, <code>\\u002f</code>) could hide a blocked payload such as a cloud-metadata redirect. The filter now also checks the decoded text.",
+  "changelog.r1218.security2": "<strong>Country blocklist for self-hosted instances.</strong> An instance served only through Cloudflare can now refuse traffic by country with <code>QUICKMOCK_BLOCK_COUNTRIES</code>, next to the existing IP and slug blocklists.",
   "changelog.r1218.title": "2026-12-18 — Encoded payloads no longer slip past the filter",
   "changelog.repo_link": "Full git history on GitHub",
   "changelog.section.added": "Added",
