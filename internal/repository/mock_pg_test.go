@@ -264,3 +264,40 @@ func TestMockRepoCreateEnforcesPerIPQuotaUnderConcurrency(t *testing.T) {
 		t.Fatalf("created %d mocks for one IP, quota is %d", created, quota)
 	}
 }
+
+// Postgres stores neither NUL nor invalid UTF-8 in text/jsonb. Both must
+// surface as ErrInvalidText from whichever column carries them.
+func TestMockRepoRejectsUnstorableText(t *testing.T) {
+	repo := NewMockRepo(testPool(t))
+	ctx := context.Background()
+	exp := time.Now().Add(time.Hour)
+	valid := func() *model.Mock {
+		return &model.Mock{
+			Slug: "pgnul" + time.Now().Format("150405.000000"), Method: model.MethodGET,
+			ResponseStatus: 200, ContentType: "text/plain", ExpiresAt: &exp,
+		}
+	}
+	stored := valid()
+	if err := repo.Create(ctx, stored, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = repo.DeleteBySlug(context.Background(), stored.Slug) })
+
+	for name, breakIt := range map[string]func(*model.Mock){
+		"NUL in body":     func(m *model.Mock) { m.ResponseBody = "a\x00b" },
+		"invalid UTF-8":   func(m *model.Mock) { m.ResponseBody = "\xff" },
+		"NUL in a route":  func(m *model.Mock) { m.Routes = []model.MockRoute{{Method: "GET", Path: "/", ResponseBody: "\x00"}} },
+		"NUL in a header": func(m *model.Mock) { m.ResponseHeaders = map[string]string{"X-A": "\x00"} },
+	} {
+		created := valid()
+		breakIt(created)
+		if err := repo.Create(ctx, created, 0); !errors.Is(err, ErrInvalidText) {
+			t.Errorf("Create with %s: error = %v, want ErrInvalidText", name, err)
+		}
+		updated := *stored
+		breakIt(&updated)
+		if err := repo.Update(ctx, &updated); !errors.Is(err, ErrInvalidText) {
+			t.Errorf("Update with %s: error = %v, want ErrInvalidText", name, err)
+		}
+	}
+}

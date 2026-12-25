@@ -406,3 +406,88 @@ func TestJSONEscapedPayloadsAreBlocked(t *testing.T) {
 		}
 	}
 }
+
+// HTML entities hid a cloud-metadata image URL on prod (2026-12-20), and
+// wildcard-DNS spellings of the same address were never covered.
+func TestObfuscatedMetadataAddressesAreBlocked(t *testing.T) {
+	f := defaultFilter(t)
+	for _, s := range []string{
+		`<img src="http://&#49;69.254.169.254/latest/user&#45;data">`,
+		`<img src="http://&#x31;69.254.169.254/">`,
+		`http%3A%2F%2F&#49;69.254.169.254%2Flatest`, // entity inside percent-encoding
+		"http://169-254-169-254.sslip.io/",
+		"http://169.254.170.2/v2/credentials", // ECS task credentials
+	} {
+		in := model.MockInput{ResponseBody: s}
+		if !f.Blocked(&in, "203.0.113.9") {
+			t.Errorf("expected metadata address to be blocked: %q", s)
+		}
+	}
+	for _, s := range []string{
+		"<p>Fish &amp; chips &#8364;5</p>",
+		`{"ip":"169.254.10.20"}`,
+		`{"phone":"169-254-1702"}`,
+		`{"version":"1.169.254.170.21"}`,
+	} {
+		in := model.MockInput{ResponseBody: s}
+		if f.Blocked(&in, "203.0.113.9") {
+			t.Errorf("false positive on: %q", s)
+		}
+	}
+}
+
+func TestOutOfBandCallbackHostsAreBlocked(t *testing.T) {
+	f := defaultFilter(t)
+	for _, s := range []string{
+		"![x](https://zd0e4fc1668c4e5.oob.example-lab.com/agents)",
+		"${jndi:ldap://bsib74v7i28ensitrfry3q0tp0wgdtijt.oast.pro/a}",
+		"<url>http://dcljl3eplh8u3krrqlhgrcfg5u5urm4bq.oast.live/</url>",
+		"http://w3rm.yid0ws.dnslog.cn:1/rm",
+	} {
+		in := model.MockInput{ResponseBody: s}
+		if !f.Blocked(&in, "203.0.113.9") {
+			t.Errorf("expected callback host to be blocked: %q", s)
+		}
+	}
+	for _, s := range []string{
+		`{"callback":"https://webhook.site/3cd4fd92-9dd9-42ce-9de2-a9740dcc27f3"}`,
+		`{"site":"https://coast.live/","shop":"https://toast.me/"}`,
+		`{"redirect_uri":"urn:ietf:wg:oauth:2.0:oob"}`,
+	} {
+		in := model.MockInput{ResponseBody: s}
+		if f.Blocked(&in, "203.0.113.9") {
+			t.Errorf("false positive on: %q", s)
+		}
+	}
+}
+
+// Mocks were used to hand out live VPN/proxy subscriptions (2026-12-25).
+func TestProxySubscriptionsAreBlocked(t *testing.T) {
+	f := defaultFilter(t)
+	for _, s := range []string{
+		"mixed-port: 7890\nproxies:\n  - name: jp1\n    password: x\n    server: a.example\n    type: trojan\n",
+		"proxies:\n  - {name: sg, server: a.example, port: 1, type: ss, cipher: aes-256-gcm}\n",
+		`{"proxies":[{"name":"x","type":"vmess","server":"a.example"}]}`,
+		"# jp\nproxies:\n  - name: \"jp\"\n    type: openvpn\n    server: 192.0.2.1\n",
+		"vless://uuid@a.example:443?security=tls#jp\ntrojan://pw@a.example:443#sg\n",
+		"dHJvamFuOi8vcHdAYS5leGFtcGxlOjQ0MyNqcA==", // base64 list, v2ray style
+		"dm1lc3M6Ly9leUoySWpvaU1pSjk=",
+	} {
+		in := model.MockInput{ResponseBody: s}
+		if !f.Blocked(&in, "203.0.113.9") {
+			t.Errorf("expected proxy subscription to be blocked: %q", s)
+		}
+	}
+	for _, s := range []string{
+		"proxies:\n  - name: web\n    type: http\n    localPort: 80\n",
+		"name: x\ntype: ss\n",
+		`{"proxies":["10.0.0.1"],"kind":"list"}`,
+		`{"help":"links start with vmess:// or trojan://"}`,
+		"c3VjY2Vzcw==",
+	} {
+		in := model.MockInput{ResponseBody: s}
+		if f.Blocked(&in, "203.0.113.9") {
+			t.Errorf("false positive on: %q", s)
+		}
+	}
+}

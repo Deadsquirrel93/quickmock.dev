@@ -139,6 +139,11 @@ func runServe(logger *slog.Logger, cfg config.Config) int {
 	statsRepo := repository.NewStatsRepo(pool)
 	mockLimiter := repository.NewRateLimiter(rdb, cfg.RateIP, cfg.RateWindow)
 	apiLimiter := repository.NewRateLimiter(rdb, 600, time.Minute)
+	// Editing had no cap of its own while creating is capped by MaxMocks: one
+	// author re-sent a 50 KB mock ~1000 times a day (2026-12-25). The heaviest
+	// ordinary user of that week made 146 edits in all. The window must stay
+	// within the 8 hours the privacy text promises for IPs in Redis.
+	apiUpdateLimiter := repository.NewRateLimiter(rdb, 200, 8*time.Hour)
 	uiWriteLimiter := repository.NewRateLimiter(rdb, cfg.RateUIWrite, cfg.RateUIWindow)
 	uiReadLimiter := repository.NewRateLimiter(rdb, cfg.RateUIRead, cfg.RateUIReadWindow)
 	seqCounter := repository.NewSeqCounter(rdb)
@@ -285,7 +290,7 @@ func runServe(logger *slog.Logger, cfg config.Config) int {
 			r.Post("/mocks", api.Create)
 			r.Get("/mocks/by-slugs", ui.BySlugs)
 			r.Get("/mocks/{id}", api.Get)
-			r.Put("/mocks/{id}", api.Update)
+			r.With(mockmw.RateLimit(apiUpdateLimiter, "api-update")).Put("/mocks/{id}", api.Update)
 			r.Post("/mocks/{id}/extend", api.Extend)
 			r.Delete("/mocks/{id}", api.Delete)
 			r.Get("/mocks/{id}/logs", api.Logs)

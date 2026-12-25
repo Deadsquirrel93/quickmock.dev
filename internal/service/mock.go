@@ -258,6 +258,9 @@ func (s *MockService) Create(ctx context.Context, in model.MockInput, creatorIP 
 		if errors.Is(err, repository.ErrMockLimit) {
 			return nil, ErrMockLimitReached
 		}
+		if errors.Is(err, repository.ErrInvalidText) {
+			return nil, errUnstorableText
+		}
 		return nil, fmt.Errorf("insert mock: %w", err)
 	}
 	m.AdminToken = tokenPlain
@@ -300,6 +303,8 @@ func Authorize(m *model.Mock, adminToken string) error {
 	}
 	return nil
 }
+
+var errUnstorableText = &ValidationError{Field: "body", Message: "text must be valid UTF-8 without NUL bytes"}
 
 // Update applies the input to an existing mock, replacing every field.
 func (s *MockService) Update(ctx context.Context, slug string, in model.MockInput, creatorIP, adminToken string) (*model.Mock, error) {
@@ -346,6 +351,9 @@ func (s *MockService) Update(ctx context.Context, slug string, in model.MockInpu
 	if err := s.repo.Update(ctx, existing); err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return nil, ErrNotFound
+		}
+		if errors.Is(err, repository.ErrInvalidText) {
+			return nil, errUnstorableText
 		}
 		return nil, err
 	}
@@ -476,7 +484,7 @@ func (s *MockService) validate(in *model.MockInput) error {
 		in.ContentType = "text/plain; charset=utf-8"
 	}
 	if len(in.Name) > 100 {
-		in.Name = in.Name[:100]
+		in.Name = strings.ToValidUTF8(in.Name[:100], "") // the cut may split a rune
 	}
 	if in.PathSuffix != "" {
 		in.PathSuffix = normalizePathSuffix(in.PathSuffix)

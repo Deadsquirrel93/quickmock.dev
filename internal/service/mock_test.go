@@ -927,3 +927,41 @@ func TestUpdateTTLRespectsLifetimeCap(t *testing.T) {
 		})
 	}
 }
+
+// invalidTextStore fails writes the way MockRepo does when Postgres cannot
+// store the text (a NUL byte, invalid UTF-8).
+type invalidTextStore struct{ *fakeMockStore }
+
+func (invalidTextStore) Create(context.Context, *model.Mock, int) error {
+	return repository.ErrInvalidText
+}
+func (invalidTextStore) Update(context.Context, *model.Mock) error { return repository.ErrInvalidText }
+
+func TestUnstorableTextIsAValidationError(t *testing.T) {
+	plain, hash, err := GenerateAdminToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := customSlugService(invalidTextStore{newFakeMockStore(&model.Mock{Slug: "orig-slug", AdminTokenHash: hash})})
+	in := model.MockInput{Method: model.MethodGET, ResponseBody: "\x89PNG\x00"}
+
+	_, createErr := s.Create(context.Background(), in, "")
+	_, updateErr := s.Update(context.Background(), "orig-slug", in, "", plain)
+	for op, err := range map[string]error{"Create": createErr, "Update": updateErr} {
+		var v *ValidationError
+		if !errors.As(err, &v) {
+			t.Errorf("%s error = %v, want *ValidationError", op, err)
+		}
+	}
+}
+
+func TestLongNameIsCutOnARuneBoundary(t *testing.T) {
+	m, err := customSlugService(newFakeMockStore()).Create(context.Background(),
+		model.MockInput{Method: model.MethodGET, Name: "a" + strings.Repeat("я", 60)}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "a" + strings.Repeat("я", 49); m.Name != want {
+		t.Errorf("Name = %q, want %q", m.Name, want)
+	}
+}

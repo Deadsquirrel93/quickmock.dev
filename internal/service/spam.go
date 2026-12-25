@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"encoding/hex"
 	"fmt"
+	"html"
 	"log/slog"
 	"net/netip"
 	"os"
@@ -152,8 +153,8 @@ func (f *SpamFilter) Blocked(in *model.MockInput, creatorIP string) bool {
 
 var escapeSeq = regexp.MustCompile(`%[0-9A-Fa-f]{2}|\\u[0-9A-Fa-f]{4}|\\/`)
 
-// decodeEscapes undoes percent-encoding and JSON string escapes (\/, \uXXXX),
-// up to three layers, so an encoded payload such as "%2f%2f169.254.169.254"
+// decodeEscapes undoes percent-encoding, JSON string escapes (\/, \uXXXX) and
+// HTML entities, up to three layers, so an encoded payload such as "%2f%2f169.254.169.254"
 // or "https:\/\/" meets the same patterns as the plain one. Invalid escapes
 // are skipped rather than aborting the whole string (unlike url.PathUnescape).
 func decodeEscapes(s string) string {
@@ -170,6 +171,7 @@ func decodeEscapes(s string) string {
 				return string(rune(r))
 			}
 		})
+		d = html.UnescapeString(d)
 		if d == s {
 			break
 		}

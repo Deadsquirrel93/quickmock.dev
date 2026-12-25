@@ -20,6 +20,10 @@ var ErrNotFound = errors.New("not found")
 // live mock.
 var ErrSlugConflict = errors.New("slug already exists")
 
+// ErrInvalidText is returned by MockRepo.Create and Update when Postgres cannot
+// store a field: text and jsonb hold neither NUL nor invalid UTF-8.
+var ErrInvalidText = errors.New("text cannot be stored")
+
 // MockRepo is a thin Postgres adapter over the `mocks` table.
 type MockRepo struct {
 	pool *pgxpool.Pool
@@ -98,9 +102,19 @@ func (r *MockRepo) Create(ctx context.Context, m *model.Mock, maxPerIP int) erro
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 			return ErrSlugConflict
 		}
-		return err
+		return textError(err)
 	}
 	return tx.Commit(ctx)
+}
+
+// textError maps the two SQLSTATEs Postgres uses for unstorable text (22021
+// for text columns, 22P05 for jsonb) to ErrInvalidText.
+func textError(err error) error {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && (pgErr.Code == "22021" || pgErr.Code == "22P05") {
+		return ErrInvalidText
+	}
+	return err
 }
 
 // BySlug fetches a mock by its public slug. Returns ErrNotFound if missing
@@ -165,7 +179,7 @@ func (r *MockRepo) Update(ctx context.Context, m *model.Mock) error {
 		m.LogsPublic, m.CaptureBody, m.CaptureIP,
 	)
 	if err != nil {
-		return err
+		return textError(err)
 	}
 	if tag.RowsAffected() == 0 {
 		return ErrNotFound

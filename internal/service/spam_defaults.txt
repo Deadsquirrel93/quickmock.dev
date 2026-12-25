@@ -29,7 +29,8 @@
 # Security-abuse payloads. These are infrastructure primitives rather than
 # useful mock response content and have been abused in public instances.
 (?i)\bgopher://
-(?i)\b(metadata\.google\.internal|169\.254\.169\.254)\b
+# 169.254.170.2 serves ECS task credentials; dashes are the sslip.io/nip.io form.
+(?i)\b(metadata\.google\.internal|169[.-]254[.-](?:169[.-]254|170[.-]2))\b
 (?i)\bFastCgiModule\b[^\n]{0,160}\bscriptProcessor\b
 (?i)\bserviceWorker\.register\b[^\n]{0,500}\b(metadata\.google\.internal|169\.254\.169\.254|gopher://)\b
 
@@ -88,3 +89,17 @@
 # result to another URL in a query string (found on prod, 2026-11-18). A
 # bare credentials:'include' or an encoded search query stays allowed.
 (?is)credentials\s*:\s*\\?["']include\\?["'].{0,600}?https?://[^\s"'<>]+\?[^\s"'<>]*=\\?["']\s*\+\s*(?:encodeURIComponent|btoa|escape)\s*\(
+
+# Out-of-band callback hosts: interactsh servers, dnslog and private
+# "<id>.oob.<domain>" collectors. They only appear in blind-injection payloads.
+# webhook.site stays allowed: people use it for ordinary webhook testing.
+(?i)\boast\.(?:pro|live|site|online|fun|me)\b
+(?i)\bdnslog\.cn\b
+(?i)\b[a-z0-9]{8,}\.oob\.[a-z0-9-]+\.[a-z]{2,}\b
+
+# VPN/proxy subscriptions: a Clash/Mihomo config (YAML or JSON), a list of
+# share links, or the same list in base64 (v2ray style). A share link inside
+# an ordinary payload stays allowed.
+(?is)\bproxies"?\s*:.{0,1000}?\btype"?\s*:\s*["']?(?:trojan|vmess|vless|ssr?|hysteria2?|tuic|openvpn|wireguard)\b
+(?im)^\s*(?:trojan|vmess|vless|ssr?|hysteria2?|hy2|tuic)://
+^\s*(?:dHJvamFuOi8v|dm1lc3M6Ly|dmxlc3M6Ly|c3M6Ly|c3NyOi8v)
