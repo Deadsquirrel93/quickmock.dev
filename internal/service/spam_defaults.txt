@@ -74,7 +74,9 @@
 # OAuth Client ID Metadata Documents: client_id is the document's own URL, so
 # serving one turns the mock URL into an OAuth client identity (found on prod
 # impersonating ChatGPT). Registration/token responses use opaque client ids.
-(?i)\\?"client_id\\?"\s*:\s*\\?"https?://
+# Lenient URL parsers also read "https:host", "https:\\host" and stray
+# whitespace as https://, so the slashes are not required.
+(?i)\\?"client_id\\?"\s*:\s*\\?"(?:\s|\\+[tnr])*https?(?:\s|\\+[tnr])*:
 
 # XML external entities (XXE): a mock serving one is an XXE payload host for
 # whatever parser fetches it (found on prod aimed at link-preview fetchers).
@@ -100,6 +102,6 @@
 # VPN/proxy subscriptions: a Clash/Mihomo config (YAML or JSON), a list of
 # share links, or the same list in base64 (v2ray style). A share link inside
 # an ordinary payload stays allowed.
-(?is)\bproxies"?\s*:.{0,1000}?\btype"?\s*:\s*["']?(?:trojan|vmess|vless|ssr?|hysteria2?|tuic|openvpn|wireguard)\b
+(?is)\bproxies"?\s*:.*?\btype"?\s*:\s*["']?(?:trojan|vmess|vless|ssr?|hysteria2?|tuic|openvpn|wireguard|masque|anytls|snell|mieru|sudoku|trusttunnel)\b
 (?im)^\s*(?:trojan|vmess|vless|ssr?|hysteria2?|hy2|tuic)://
 ^\s*(?:dHJvamFuOi8v|dm1lc3M6Ly|dmxlc3M6Ly|c3M6Ly|c3NyOi8v)

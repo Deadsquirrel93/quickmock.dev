@@ -677,11 +677,28 @@ func validateHeaderMap(headers map[string]string, field string) error {
 		if strings.ContainsFunc(value, func(r rune) bool { return (r < ' ' && r != '\t') || r == 0x7f }) {
 			return &ValidationError{Field: field, Message: "header value contains control characters: " + name}
 		}
-		if strings.EqualFold(strings.TrimSpace(name), "location") && !SafeRedirectLocation(value) {
-			return &ValidationError{Field: field, Message: "Location must be a relative path (e.g. /m/abc123)"}
+		if !SafeRedirectHeader(name, value) {
+			return &ValidationError{Field: field, Message: name + " must point to a relative path (e.g. /m/abc123)"}
 		}
 	}
 	return nil
+}
+
+// refreshRegexp accepts "30" and "0; url=/path"; clients read looser forms as
+// redirects too, so anything else is rejected.
+var refreshRegexp = regexp.MustCompile(`(?i)^\s*\d+(?:\.\d+)?\s*(?:[;,]\s*url\s*=\s*(\S+)\s*)?$`)
+
+// SafeRedirectHeader applies the SafeRedirectLocation rule to the two response
+// headers that redirect a client, Location and Refresh. Other headers pass.
+func SafeRedirectHeader(name, value string) bool {
+	switch strings.ToLower(strings.TrimSpace(name)) {
+	case "location":
+		return SafeRedirectLocation(value)
+	case "refresh":
+		m := refreshRegexp.FindStringSubmatch(value)
+		return m != nil && (m[1] == "" || SafeRedirectLocation(m[1]))
+	}
+	return true
 }
 
 // SafeRedirectLocation reports whether raw is safe to serve as a mock's

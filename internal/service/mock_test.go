@@ -557,6 +557,35 @@ func TestValidateLocationScheme(t *testing.T) {
 	}
 }
 
+// A Refresh header redirects like Location does, so it was a way around the
+// relative-only rule (used on prod for internal addresses, 2026-12-25).
+func TestValidateRefreshTarget(t *testing.T) {
+	s := testService()
+	for _, value := range []string{"30", "0; url=/m/abc123", "5;URL=/next?x=1", "1.5, url=/a"} {
+		in := baseInput()
+		in.ResponseHeaders = map[string]string{"Refresh": value}
+		if err := s.validate(&in); err != nil {
+			t.Errorf("Refresh %q rejected: %v", value, err)
+		}
+	}
+	for _, value := range []string{
+		"0; url=http://2852039166/latest/",
+		"0;url=https://example.com/",
+		"0; URL='https://example.com/'",
+		"0, url=//evil.com",
+		"0 url=https://example.com/",
+		"0; https://example.com/",
+		"0; url = https://example.com/",
+		"https://example.com/",
+	} {
+		in := baseInput()
+		in.Variants = []model.NamedVariant{{Name: "v1", Status: 200, Headers: map[string]string{"refresh": value}}}
+		if err := s.validate(&in); err == nil {
+			t.Errorf("Refresh %q accepted", value)
+		}
+	}
+}
+
 // TestValidateLocationRejectedAtEveryHeaderSite is the regression test for
 // the actual vulnerability: Location was only checked in in.ResponseHeaders,
 // so the same absolute value placed on a named variant, a route, a route's

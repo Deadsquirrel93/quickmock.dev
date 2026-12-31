@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -295,6 +296,13 @@ func TestOAuthClientMetadataPatternBlocksAbuse(t *testing.T) {
 		`{"client_id":"http://example.com/client.json","redirect_uris":["https://a.example/cb"]}`,
 		`{"raw": "{\"client_id\": \"https://evil.example/c\"}"}`,
 		`{"CLIENT_ID" : "HTTPS://X.EXAMPLE/C"}`,
+		// Spellings a lenient URL parser still reads as https:// (2026-12-26).
+		`{"client_id":"https:quickmock.dev/m/x"}`,
+		`{"client_id":"https:/quickmock.dev/m/x"}`,
+		`{"client_id":" https://quickmock.dev/m/x"}`,
+		`{"client_id":"https:\\\\quickmock.dev\\\\m\\\\x"}`,
+		`{"client_id":"https\t://quickmock.dev/m/x"}`,
+		`{"client_id":"\thttps://quickmock.dev/m/x"}`,
 	}
 	for _, s := range abuse {
 		in := model.MockInput{ResponseBody: s}
@@ -312,6 +320,7 @@ func TestOAuthClientMetadataPatternAllowsLegitLookalikes(t *testing.T) {
 		`{"client_id": "abc-123", "client_uri": "https://client.example/"}`,
 		`{"oauth": {"authorize_url": "https://idp.example/authorize?client_id=abc"}}`,
 		`{"note": "client_id must be a https:// URL in CIMD"}`,
+		`{"client_id": "https-gateway", "redirect_uris": ["https://client.example/cb"]}`,
 	}
 	for _, s := range legit {
 		in := model.MockInput{ResponseBody: s}
@@ -472,6 +481,8 @@ func TestProxySubscriptionsAreBlocked(t *testing.T) {
 		"vless://uuid@a.example:443?security=tls#jp\ntrojan://pw@a.example:443#sg\n",
 		"dHJvamFuOi8vcHdAYS5leGFtcGxlOjQ0MyNqcA==", // base64 list, v2ray style
 		"dm1lc3M6Ly9leUoySWpvaU1pSjk=",
+		"proxies:\n  - name: warp\n    type: masque\n    server: a.example\n",
+		"proxies:\n" + strings.Repeat("  - name: pad\n    type: http\n", 60) + "  - name: jp\n    type: vless\n",
 	} {
 		in := model.MockInput{ResponseBody: s}
 		if !f.Blocked(&in, "203.0.113.9") {

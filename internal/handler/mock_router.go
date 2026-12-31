@@ -187,9 +187,9 @@ func (h *MockRouter) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	// User-controlled response headers go first; the protective headers
 	// below overwrite anything the mock owner tries to set for them.
-	// service.IsReservedResponseHeader and the Location re-check are a
+	// service.IsReservedResponseHeader and the redirect re-check are a
 	// second-layer filter — the service already strips reserved headers and
-	// rejects absolute Location values at create/update time, but legacy
+	// rejects absolute redirect targets at create/update time, but legacy
 	// rows from before those filters existed could still carry weaponised
 	// headers.
 	for k, v := range src.Headers {
@@ -282,20 +282,17 @@ var executableMIME = map[string]struct{}{
 	"text/jscript": {}, "text/livescript": {}, "text/x-ecmascript": {}, "text/x-javascript": {},
 }
 
-// allowResponseHeader re-validates a Location header against
-// service.SafeRedirectLocation before it hits the wire. New mocks can no
-// longer store an absolute Location, but rows written before that
+// allowResponseHeader re-validates Location and Refresh against
+// service.SafeRedirectHeader before they hit the wire. New mocks can no
+// longer store an absolute redirect, but rows written before that
 // validation existed may still carry one; this is the last line of defence
 // against replaying it as an open redirect.
 func (h *MockRouter) allowResponseHeader(slug, key, value string) bool {
-	if !strings.EqualFold(key, "location") {
+	if service.SafeRedirectHeader(key, value) {
 		return true
 	}
-	if service.SafeRedirectLocation(value) {
-		return true
-	}
-	h.logger.Warn("dropping unsafe Location header from legacy mock",
-		slog.String("slug", slug), slog.String("value", value))
+	h.logger.Warn("dropping unsafe redirect header from legacy mock",
+		slog.String("slug", slug), slog.String("header", key), slog.String("value", value))
 	return false
 }
 
